@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>chatgpt.html — ChatGPT Clone (Gemini Powered)</title>
+  <style>
+    :root{
+      --bg:#0b1220; --panel:#0e1724; --glass: rgba(255,255,255,0.03);
+      --accent:#10b981; --muted:#93a4b3; --radius:14px; --text:#e6eef8;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial;
+    }
+    html,body{height:100%;}
+    body{margin:0; background: linear-gradient(180deg,#071124 0%, #081022 60%); color:var(--text); display:flex; align-items:center; justify-content:center; padding:28px;}
+
+    .container{width:100%; max-width:1100px; height:86vh; display:grid; grid-template-columns:300px 1fr; gap:22px}
+
+    .sidebar{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); padding:18px; border-radius:var(--radius); box-shadow:0 10px 40px rgba(2,6,23,0.6); border:1px solid rgba(255,255,255,0.03); display:flex; flex-direction:column}
+    .brand{display:flex; gap:12px; align-items:center}
+    .logo{width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#60a5fa);display:flex;align-items:center;justify-content:center;font-weight:800;color:#052018}
+    .brand h1{margin:0;font-size:16px}
+    .brand p{margin:0;font-size:12px;color:var(--muted)}
+
+    .controls{display:flex; gap:8px; margin-top:12px}
+    .btn{background:var(--glass); border:1px solid rgba(255,255,255,0.03); padding:8px 10px; border-radius:10px; cursor:pointer; color:var(--muted); font-size:13px}
+    .btn.primary{background:linear-gradient(90deg,var(--accent),#60a5fa); color:#052018; border:none}
+
+    .list{margin-top:14px; overflow:auto; flex:1; padding-right:6px}
+    .item{padding:12px; border-radius:10px; background:transparent; border:1px solid rgba(255,255,255,0.02); margin-bottom:10px; cursor:pointer}
+    .item strong{display:block}
+    .meta{font-size:12px;color:var(--muted)}
+
+    .main{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); border-radius:var(--radius); display:flex; flex-direction:column; overflow:hidden; box-shadow:0 12px 50px rgba(2,6,23,0.6); border:1px solid rgba(255,255,255,0.03)}
+    .header{display:flex; align-items:center; justify-content:space-between; padding:18px; border-bottom:1px solid rgba(255,255,255,0.02)}
+
+    .chat{flex:1; padding:20px; overflow:auto; display:flex; flex-direction:column; gap:12px}
+    .bubble{max-width:76%; padding:14px; border-radius:12px; line-height:1.5}
+    .user{align-self:flex-end; background:linear-gradient(180deg,#0f1724,#0b2030); border:1px solid rgba(255,255,255,0.03)}
+    .assistant{align-self:flex-start; background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); border:1px solid rgba(255,255,255,0.03)}
+
+    .composer{display:flex; gap:12px; padding:14px; border-top:1px solid rgba(255,255,255,0.02); align-items:center}
+    textarea{flex:1; min-height:52px; max-height:180px; resize:none; padding:12px; border-radius:12px; border:1px solid rgba(255,255,255,0.03); background:transparent; color:inherit; font-size:14px}
+    .send{padding:10px 14px; border-radius:12px; cursor:pointer; border:none}
+
+    .status{font-size:12px;color:var(--muted)}
+    .loader{height:10px; width:80px; border-radius:999px; background:linear-gradient(90deg, rgba(255,255,255,0.03), rgba(255,255,255,0.06), rgba(255,255,255,0.03)); animation: slide 1.2s linear infinite}
+    @keyframes slide{0%{transform:translateX(-20px)}100%{transform:translateX(20px)}}
+
+    @media (max-width:900px){ .container{grid-template-columns:1fr; height:92vh} .sidebar{order:2} }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="logo">C</div>
+        <div>
+          <h1>ChatGPT</h1>
+          <p>Clone powered by Gemini API</p>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="btn" id="newConv">+ New</button>
+        <button class="btn" id="export">Export</button>
+      </div>
+
+      <div class="list" id="convoList"></div>
+      <div class="meta" style="margin-top:10px">⚠️ Note: This demo calls Gemini API directly from the browser. API key is exposed and may face CORS issues. Use a backend proxy for production.</div>
+    </aside>
+
+    <main class="main">
+      <div class="header">
+        <div style="display:flex;gap:12px;align-items:center">
+          <div style="width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#60a5fa);display:flex;align-items:center;justify-content:center;color:#052018;font-weight:800">AI</div>
+          <div>
+            <div style="font-weight:700">ChatGPT</div>
+            <div class="meta">Gemini 1.5 Flash</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:center">
+          <div id="status" class="status">Ready</div>
+          <button class="btn" id="redirect">Redirect</button>
+        </div>
+      </div>
+
+      <section class="chat" id="chatArea"></section>
+
+      <div class="composer">
+        <textarea id="input" placeholder="Type your message..."></textarea>
+        <button class="btn primary send" id="send">Send</button>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const GEMINI_API_KEY = 'AIzaSyB8Ep3xl7IPNWR-Q0eoWFtNDhtlM0PH9zM';
+    const MODEL = 'gemini-1.5-flash';
+
+    const STORAGE_KEY = 'chatgpt_gemini_convos';
+    let conversations = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    if(conversations.length===0){ conversations.push({ title:'New Chat', ts:Date.now(), messages:[] }); }
+    let currentIdx = 0;
+
+    const convoListEl = document.getElementById('convoList');
+    const chatArea = document.getElementById('chatArea');
+    const input = document.getElementById('input');
+    const sendBtn = document.getElementById('send');
+    const newConvBtn = document.getElementById('newConv');
+    const exportBtn = document.getElementById('export');
+    const statusEl = document.getElementById('status');
+    const redirectBtn = document.getElementById('redirect');
+
+    function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(conversations)); }
+    function renderList(){ convoListEl.innerHTML=''; conversations.forEach((c,i)=>{ const div=document.createElement('div'); div.className='item'; div.innerHTML=`<strong>${c.title||('Chat '+(i+1))}</strong><div class="meta">${new Date(c.ts||c.updated).toLocaleString()}</div>`; div.onclick=()=>{currentIdx=i; renderChat();}; convoListEl.appendChild(div); }); }
+    function renderChat(){ chatArea.innerHTML=''; for(const m of conversations[currentIdx].messages){ const b=document.createElement('div'); b.className='bubble '+(m.role==='user'?'user':'assistant'); b.textContent=m.content; chatArea.appendChild(b);} chatArea.scrollTop=chatArea.scrollHeight; }
+
+    renderList(); renderChat();
+
+    async function sendMessage(){
+      const text=input.value.trim(); if(!text) return; input.value='';
+      const conv=conversations[currentIdx]; conv.messages.push({role:'user', content:text, ts:Date.now()}); conv.updated=Date.now(); save(); renderList(); renderChat();
+
+      const loader=document.createElement('div'); loader.className='bubble assistant'; loader.innerHTML='<div class="loader"></div>'; chatArea.appendChild(loader); chatArea.scrollTop=chatArea.scrollHeight; statusEl.textContent='Thinking...';
+
+      try{
+        const prompt = buildPrompt(conv.messages);
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${GEMINI_API_KEY}`;
+        const body = { contents: [{ parts:[{text: prompt}]}] };
+        const resp = await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+        if(!resp.ok){ throw new Error('API error '+resp.status); }
+        const data=await resp.json();
+        const reply=extractReply(data);
+        loader.remove(); conv.messages.push({role:'assistant',content:reply,ts:Date.now()}); conv.updated=Date.now(); save(); renderList(); renderChat(); statusEl.textContent='Ready';
+      }catch(err){
+        loader.remove(); conv.messages.push({role:'assistant',content:'Error: '+err.message,ts:Date.now()}); renderChat(); statusEl.textContent='Error';
+      }
+    }
+
+    function buildPrompt(messages){
+      return messages.slice(-8).map(m=>(m.role==='user'?'User: ':'Assistant: ')+m.content).join('\n')+'\nAssistant:';
+    }
+
+    function extractReply(d){
+      try{ return d.candidates[0].content.parts[0].text; }catch(e){}
+      try{ return d.candidates[0].content[0].text; }catch(e){}
+      return JSON.stringify(d);
+    }
+
+    sendBtn.onclick=sendMessage;
+    input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage();}});
+    newConvBtn.onclick=()=>{conversations.unshift({title:'New Chat',ts:Date.now(),messages:[]});currentIdx=0;save();renderList();renderChat();};
+    exportBtn.onclick=()=>{const blob=new Blob([JSON.stringify(conversations,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='chatgpt_convos.json';a.click();URL.revokeObjectURL(url);};
+    redirectBtn.onclick=()=>{window.location.href='chatgpt_other.html';};
+  </script>
+</body>
+</html>
+
